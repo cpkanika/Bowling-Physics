@@ -11,9 +11,12 @@ const spinButtons = document.querySelectorAll(".spin-btn");
 const spinDirLabel = document.getElementById("spin-dir-label");
 const spinSlider = document.getElementById("spin-slider");
 const spinValueEl = document.getElementById("spin-value");
+const launchBtn = document.getElementById("launch-btn");
+const resetBtn = document.getElementById("reset-btn");
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
+const BASE_LAUNCH_SPEED = 520;
 
 const gameState = {
   isRunning: false,
@@ -35,6 +38,8 @@ class BowlingBall {
     this.radius = 14;
     this.vx = 0;
     this.vy = 0;
+    this.ax = 0;
+    this.ay = 0;
     this.friction = 0.992;
     this.isMoving = false;
   }
@@ -49,41 +54,59 @@ class BowlingBall {
     this.y = layout.foulLineY + (layout.alleyBottom - layout.foulLineY) * 0.5;
     this.vx = 0;
     this.vy = 0;
+    this.ax = 0;
+    this.ay = 0;
     this.isMoving = false;
   }
 
   /**
-   * Launch the ball with an initial velocity.
-   * @param {number} vx - Horizontal velocity (px/s)
-   * @param {number} vy - Vertical velocity (px/s)
+   * Launch the ball using angle-based direction and initial speed.
+   * @param {number} angleDeg - Launch angle in degrees
+   * @param {number} speed - Initial speed (px/s)
    */
-  launch(vx, vy) {
-    this.vx = vx;
-    this.vy = vy;
+  launch(angleDeg, speed = BASE_LAUNCH_SPEED) {
+    if (this.isMoving) return;
+    const rad = (angleDeg * Math.PI) / 180;
+    this.vx = Math.sin(rad) * speed;
+    this.vy = -Math.cos(rad) * speed;
+    this.ax = 0;
+    this.ay = 0;
     this.isMoving = true;
   }
 
   /**
-   * Update ball position and apply friction.
+   * Update ball acceleration, velocity, friction, spin curve, and position.
    * @param {number} dt
    * @param {ReturnType<typeof getAlleyLayout>} layout
    */
   update(dt, layout) {
     if (!this.isMoving) return;
 
-    // Apply lateral spin curve while rolling
+    const speed = Math.hypot(this.vx, this.vy);
+
+    // Spin-based lateral acceleration (hook) scaled by forward speed
     if (gameState.spinDirection !== 0 && gameState.spinStrength > 0) {
-      const spinAccel = gameState.spinDirection * (gameState.spinStrength / 100) * 180;
-      this.vx += spinAccel * dt;
+      const speedFactor = Math.min(speed / BASE_LAUNCH_SPEED, 1);
+      this.ax =
+        gameState.spinDirection * (gameState.spinStrength / 100) * 240 * speedFactor;
+    } else {
+      this.ax = 0;
     }
 
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
+    // Integrate acceleration into velocity
+    this.vx += this.ax * dt;
+    this.vy += this.ay * dt;
 
-    // Frame-rate independent friction
-    const damping = Math.pow(this.friction, dt * 60);
+    // Apply surface friction (higher in gutters)
+    const inGutter = this.x < layout.laneLeft || this.x > layout.laneRight;
+    const surfaceFriction = inGutter ? 0.975 : this.friction;
+    const damping = Math.pow(surfaceFriction, dt * 60);
     this.vx *= damping;
     this.vy *= damping;
+
+    // Integrate velocity into position
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
 
     // Keep within outer alley walls
     const minX = layout.alleyLeft + layout.wallWidth + this.radius;
@@ -98,10 +121,12 @@ class BowlingBall {
     }
 
     // Stop at top of alley or when speed is negligible
-    const speed = Math.hypot(this.vx, this.vy);
-    if (this.y - this.radius <= layout.alleyTop || speed < 5) {
+    const updatedSpeed = Math.hypot(this.vx, this.vy);
+    if (this.y - this.radius <= layout.alleyTop || updatedSpeed < 8) {
       this.vx = 0;
       this.vy = 0;
+      this.ax = 0;
+      this.ay = 0;
       this.isMoving = false;
     }
   }
@@ -634,7 +659,24 @@ function init() {
       setLaunchAngle(gameState.launchAngle - 2);
     } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
       setLaunchAngle(gameState.launchAngle + 2);
+    } else if (e.key === " ") {
+      e.preventDefault();
+      ball.launch(gameState.launchAngle);
+    } else if (e.key === "r" || e.key === "R") {
+      const layout = getAlleyLayout(gameState.width, gameState.height);
+      ball.reset(layout);
+      pins = createPins(layout);
     }
+  });
+
+  launchBtn.addEventListener("click", () => {
+    ball.launch(gameState.launchAngle);
+  });
+
+  resetBtn.addEventListener("click", () => {
+    const layout = getAlleyLayout(gameState.width, gameState.height);
+    ball.reset(layout);
+    pins = createPins(layout);
   });
 
   setLaunchAngle(0);
