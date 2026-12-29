@@ -200,6 +200,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.score-row.hidden {
+  display: none;
+}
+
+#timer-value.urgent {
+  color: #ef4444;
+}
+
 /* Automated Tutorial Banner */
 #tutorial-banner {
   position: absolute;

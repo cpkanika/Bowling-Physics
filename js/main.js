@@ -14,6 +14,8 @@ const spinValueEl = document.getElementById("spin-value");
 const launchBtn = document.getElementById("launch-btn");
 const resetBtn = document.getElementById("reset-btn");
 const levelValueEl = document.getElementById("level-value");
+const timerRowEl = document.getElementById("timer-row");
+const timerValueEl = document.getElementById("timer-value");
 const scoreValueEl = document.getElementById("score-value");
 const attemptValueEl = document.getElementById("attempt-value");
 const remainingValueEl = document.getElementById("remaining-value");
@@ -67,7 +69,10 @@ const gameState = {
   attemptActive: false,
   tutorialStep: 0, // 0: angle, 1: spin, 2: launch, 3: scoring, 4: done
   lastShiftOffset: 0,
+  timeRemaining: 0,
 };
+
+const LEVEL_2_TIME_LIMIT = 30;
 
 const TUTORIAL_STEPS = [
   "Step 1/4 — Angle: Use the Launch Angle slider or ← / → keys to aim.",
@@ -851,6 +856,15 @@ function updateScoreboardUI() {
   remainingValueEl.textContent = String(remaining);
   hudAngleValueEl.textContent = `${gameState.launchAngle}°`;
   hudSpinValueEl.textContent = `${spinDirText} (${gameState.spinStrength}%)`;
+
+  if (gameState.level >= 2) {
+    timerRowEl.classList.remove("hidden");
+    const secs = Math.ceil(gameState.timeRemaining);
+    timerValueEl.textContent = `${secs}s`;
+    timerValueEl.classList.toggle("urgent", secs <= 10);
+  } else {
+    timerRowEl.classList.add("hidden");
+  }
 }
 
 function showFeedback(message, isSuccess = false) {
@@ -892,6 +906,7 @@ function finalizeAttempt(layout) {
     const label = gameState.attempt === 1 ? "Strike!" : "Spare!";
     gameState.level += 1;
     gameState.attempt = 1;
+    gameState.timeRemaining = LEVEL_2_TIME_LIMIT;
     pins = createPins(layout);
     showFeedback(
       `${label} Level ${completedLevel} Complete — Advancing to Level ${gameState.level}!`,
@@ -900,6 +915,9 @@ function finalizeAttempt(layout) {
   } else if (gameState.attempt >= 2) {
     // Frame ended without clearing all pins: retry current level
     gameState.attempt = 1;
+    if (gameState.level >= 2) {
+      gameState.timeRemaining = LEVEL_2_TIME_LIMIT;
+    }
     pins = createPins(layout);
     showFeedback(
       `Frame complete (${knockedThisRoll} knocked). ${remaining} left — retry Level ${gameState.level}!`
@@ -1029,6 +1047,23 @@ function update(dt) {
     pin.update(dt, layout);
   }
   finalizeAttempt(layout);
+
+  // Level 2+ countdown timer
+  if (gameState.level >= 2) {
+    if (gameState.timeRemaining > 0) {
+      gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
+      const secs = Math.ceil(gameState.timeRemaining);
+      timerValueEl.textContent = `${secs}s`;
+      timerValueEl.classList.toggle("urgent", secs <= 10);
+    } else if (!ball.isMoving && !gameState.attemptActive) {
+      gameState.attempt = 1;
+      gameState.timeRemaining = LEVEL_2_TIME_LIMIT;
+      pins = createPins(layout);
+      ball.reset(layout);
+      updateScoreboardUI();
+      showFeedback(`Time's up! Retrying Level ${gameState.level}.`);
+    }
+  }
 }
 
 /**
@@ -1100,6 +1135,7 @@ function init() {
       gameState.level = 1;
       gameState.score = 0;
       gameState.attempt = 1;
+      gameState.timeRemaining = 0;
       gameState.lastRollKnocked = 0;
       gameState.attemptActive = false;
       updateScoreboardUI();
