@@ -11,6 +11,20 @@
   <main id="game-wrapper">
     <div id="game-container">
       <canvas id="game-canvas" aria-label="Game Canvas"></canvas>
+      <div id="hud">
+        <label for="angle-slider">
+          Launch Angle: <span id="angle-value">0°</span>
+        </label>
+        <input
+          type="range"
+          id="angle-slider"
+          min="-35"
+          max="35"
+          step="1"
+          value="0"
+        />
+        <span class="hint">← / → or A / D</span>
+      </div>
     </div>
   </main>
 </body>

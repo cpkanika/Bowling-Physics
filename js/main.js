@@ -5,12 +5,18 @@
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 const container = document.getElementById("game-container");
+const angleSlider = document.getElementById("angle-slider");
+const angleValueEl = document.getElementById("angle-value");
+
+const MIN_ANGLE = -35;
+const MAX_ANGLE = 35;
 
 const gameState = {
   isRunning: false,
   lastTime: 0,
   width: 0,
   height: 0,
+  launchAngle: 0,
 };
 
 /**
@@ -444,6 +450,46 @@ function drawPinArea(layout) {
 }
 
 /**
+ * Update the launch angle (clamped) and sync the UI.
+ * @param {number} angleDeg
+ */
+function setLaunchAngle(angleDeg) {
+  const clamped = Math.max(MIN_ANGLE, Math.min(MAX_ANGLE, Math.round(angleDeg)));
+  gameState.launchAngle = clamped;
+  angleSlider.value = String(clamped);
+  angleValueEl.textContent = `${clamped}°`;
+}
+
+/**
+ * Draw the aim guide line from the ball when stationary.
+ */
+function drawAimGuide() {
+  if (ball.isMoving) return;
+
+  const rad = (gameState.launchAngle * Math.PI) / 180;
+  const guideLength = Math.max(gameState.height * 0.16, 70);
+  const endX = ball.x + Math.sin(rad) * guideLength;
+  const endY = ball.y - Math.cos(rad) * guideLength;
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(ball.x, ball.y);
+  ctx.lineTo(endX, endY);
+  ctx.stroke();
+
+  // Aim tip dot
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#38bdf8";
+  ctx.beginPath();
+  ctx.arc(endX, endY, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
  * Update game logic.
  * @param {number} dt - Delta time in seconds since last frame.
  */
@@ -463,6 +509,7 @@ function render() {
   drawBoundariesAndGutters(layout);
   drawLane(layout);
   drawPinArea(layout);
+  drawAimGuide();
   ball.draw(ctx);
 }
 
@@ -488,6 +535,20 @@ function gameLoop(timestamp) {
 function init() {
   resizeCanvas();
   window.addEventListener("resize", resizeCanvas);
+
+  angleSlider.addEventListener("input", (e) => {
+    setLaunchAngle(Number(e.target.value));
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      setLaunchAngle(gameState.launchAngle - 2);
+    } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      setLaunchAngle(gameState.launchAngle + 2);
+    }
+  });
+
+  setLaunchAngle(0);
 
   gameState.isRunning = true;
   gameState.lastTime = performance.now();
