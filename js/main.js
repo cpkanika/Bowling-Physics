@@ -14,6 +14,130 @@ const gameState = {
 };
 
 /**
+ * 2D Bowling Ball sprite with positioning, movement, and rendering.
+ */
+class BowlingBall {
+  constructor() {
+    this.x = 0;
+    this.y = 0;
+    this.radius = 14;
+    this.vx = 0;
+    this.vy = 0;
+    this.friction = 0.992;
+    this.isMoving = false;
+  }
+
+  /**
+   * Place the ball at the starting position on the approach.
+   * @param {ReturnType<typeof getAlleyLayout>} layout
+   */
+  reset(layout) {
+    this.radius = Math.max(layout.laneWidth * 0.055, 11);
+    this.x = layout.laneLeft + layout.laneWidth / 2;
+    this.y = layout.foulLineY + (layout.alleyBottom - layout.foulLineY) * 0.5;
+    this.vx = 0;
+    this.vy = 0;
+    this.isMoving = false;
+  }
+
+  /**
+   * Launch the ball with an initial velocity.
+   * @param {number} vx - Horizontal velocity (px/s)
+   * @param {number} vy - Vertical velocity (px/s)
+   */
+  launch(vx, vy) {
+    this.vx = vx;
+    this.vy = vy;
+    this.isMoving = true;
+  }
+
+  /**
+   * Update ball position and apply friction.
+   * @param {number} dt
+   * @param {ReturnType<typeof getAlleyLayout>} layout
+   */
+  update(dt, layout) {
+    if (!this.isMoving) return;
+
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // Frame-rate independent friction
+    const damping = Math.pow(this.friction, dt * 60);
+    this.vx *= damping;
+    this.vy *= damping;
+
+    // Keep within outer alley walls
+    const minX = layout.alleyLeft + layout.wallWidth + this.radius;
+    const maxX =
+      layout.alleyLeft + layout.totalAlleyWidth - layout.wallWidth - this.radius;
+    if (this.x < minX) {
+      this.x = minX;
+      this.vx = 0;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      this.vx = 0;
+    }
+
+    // Stop at top of alley or when speed is negligible
+    const speed = Math.hypot(this.vx, this.vy);
+    if (this.y - this.radius <= layout.alleyTop || speed < 5) {
+      this.vx = 0;
+      this.vy = 0;
+      this.isMoving = false;
+    }
+  }
+
+  /**
+   * Render the bowling ball sprite.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  draw(ctx) {
+    const { x, y, radius } = this;
+
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.arc(x + 3, y + 4, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy ball body
+    const grad = ctx.createRadialGradient(
+      x - radius * 0.3,
+      y - radius * 0.3,
+      radius * 0.1,
+      x,
+      y,
+      radius
+    );
+    grad.addColorStop(0, "#3b82f6");
+    grad.addColorStop(0.55, "#1d4ed8");
+    grad.addColorStop(1, "#0f172a");
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Finger holes
+    ctx.fillStyle = "#020617";
+    const holeR = Math.max(radius * 0.13, 1.8);
+    const holes = [
+      { dx: -radius * 0.2, dy: -radius * 0.15 },
+      { dx: radius * 0.12, dy: -radius * 0.25 },
+      { dx: radius * 0.05, dy: radius * 0.12 },
+    ];
+    for (const h of holes) {
+      ctx.beginPath();
+      ctx.arc(x + h.dx, y + h.dy, holeR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+const ball = new BowlingBall();
+
+/**
  * Resize the canvas to match its container's CSS size,
  * scaled by devicePixelRatio for sharp rendering on HiDPI displays.
  */
@@ -28,6 +152,10 @@ function resizeCanvas() {
   canvas.height = Math.floor(rect.height * dpr);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (!ball.isMoving) {
+    ball.reset(getAlleyLayout(gameState.width, gameState.height));
+  }
 }
 
 /**
@@ -229,7 +357,8 @@ function drawPinArea(layout) {
  * @param {number} dt - Delta time in seconds since last frame.
  */
 function update(dt) {
-  void dt;
+  const layout = getAlleyLayout(gameState.width, gameState.height);
+  ball.update(dt, layout);
 }
 
 /**
@@ -243,6 +372,7 @@ function render() {
   drawBoundariesAndGutters(layout);
   drawLane(layout);
   drawPinArea(layout);
+  ball.draw(ctx);
 }
 
 /**
