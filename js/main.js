@@ -19,6 +19,9 @@ const attemptValueEl = document.getElementById("attempt-value");
 const remainingValueEl = document.getElementById("remaining-value");
 const hudAngleValueEl = document.getElementById("hud-angle-value");
 const hudSpinValueEl = document.getElementById("hud-spin-value");
+const tutorialBanner = document.getElementById("tutorial-banner");
+const tutorialTextEl = document.getElementById("tutorial-text");
+const tutorialSkipBtn = document.getElementById("tutorial-skip");
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
@@ -59,7 +62,29 @@ const gameState = {
   pinsAtAttemptStart: 10,
   lastRollKnocked: 0,
   attemptActive: false,
+  tutorialStep: 0, // 0: angle, 1: spin, 2: launch, 3: scoring, 4: done
 };
+
+const TUTORIAL_STEPS = [
+  "Step 1/4 — Angle: Use the Launch Angle slider or ← / → keys to aim.",
+  "Step 2/4 — Spin: Pick Left or Right spin and adjust Spin Strength to curve.",
+  "Step 3/4 — Launch: Press Space or click Launch to roll your first shot!",
+  "Step 4/4 — Scoring: Knock down pins to score! 2 attempts per frame; clear all to level up.",
+];
+
+/**
+ * Update the automated tutorial banner for the current step.
+ * @param {number} step
+ */
+function setTutorialStep(step) {
+  gameState.tutorialStep = step;
+  if (step >= TUTORIAL_STEPS.length) {
+    tutorialBanner.classList.add("hidden");
+    return;
+  }
+  tutorialBanner.classList.remove("hidden");
+  tutorialTextEl.textContent = TUTORIAL_STEPS[step];
+}
 
 /**
  * 2D Bowling Ball sprite with positioning, movement, and rendering.
@@ -111,6 +136,9 @@ class BowlingBall {
 
     gameState.attemptActive = true;
     gameState.pinsAtAttemptStart = pins.filter((p) => p.state === "standing").length;
+    if (gameState.tutorialStep <= 2) {
+      setTutorialStep(3);
+    }
   }
 
   /**
@@ -597,6 +625,9 @@ function setLaunchAngle(angleDeg) {
   angleSlider.value = String(clamped);
   angleValueEl.textContent = `${clamped}°`;
   updateScoreboardUI();
+  if (gameState.tutorialStep === 0 && clamped !== 0) {
+    setTutorialStep(1);
+  }
 }
 
 /**
@@ -610,6 +641,9 @@ function setSpinDirection(dir) {
     btn.classList.toggle("active", Number(btn.dataset.spin) === dir);
   }
   updateScoreboardUI();
+  if (gameState.tutorialStep === 1) {
+    setTutorialStep(2);
+  }
 }
 
 /**
@@ -622,6 +656,9 @@ function setSpinStrength(strength) {
   spinSlider.value = String(clamped);
   spinValueEl.textContent = `${clamped}%`;
   updateScoreboardUI();
+  if (gameState.tutorialStep === 1 && clamped > 0) {
+    setTutorialStep(2);
+  }
 }
 
 /**
@@ -838,6 +875,9 @@ function finalizeAttempt(layout) {
 
   ball.reset(layout);
   updateScoreboardUI();
+  if (gameState.tutorialStep === 3) {
+    setTutorialStep(4);
+  }
 }
 
 /**
@@ -944,7 +984,12 @@ function init() {
     updateScoreboardUI();
   });
 
+  tutorialSkipBtn.addEventListener("click", () => {
+    setTutorialStep(TUTORIAL_STEPS.length);
+  });
+
   setLaunchAngle(0);
+  setTutorialStep(0);
   updateScoreboardUI();
 
   gameState.isRunning = true;

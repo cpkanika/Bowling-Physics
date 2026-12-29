@@ -11,6 +11,12 @@
   <main id="game-wrapper">
     <div id="game-container">
       <canvas id="game-canvas" aria-label="Game Canvas"></canvas>
+      <div id="tutorial-banner" role="status" aria-live="polite">
+        <span id="tutorial-text"></span>
+        <button type="button" id="tutorial-skip" title="Dismiss instructions">
+          ✕
+        </button>
+      </div>
       <div id="scoreboard">
         <div class="score-row">
           <span>Level</span>
