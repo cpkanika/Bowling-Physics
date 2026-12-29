@@ -86,3 +86,50 @@ body {
   font-size: 11px;
   color: #94a3b8;
 }
+
+.hud-divider {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.2);
+  margin: 4px 0;
+}
+
+.spin-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.spin-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.spin-btn:hover {
+  border-color: #38bdf8;
+  color: #f8fafc;
+}
+
+.spin-btn.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+#spin-dir-label,
+#spin-value {
+  color: #f59e0b;
+  font-variant-numeric: tabular-nums;
+}
+
+#spin-slider {
+  width: 170px;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}

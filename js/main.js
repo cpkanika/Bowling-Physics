@@ -7,6 +7,10 @@ const ctx = canvas.getContext("2d");
 const container = document.getElementById("game-container");
 const angleSlider = document.getElementById("angle-slider");
 const angleValueEl = document.getElementById("angle-value");
+const spinButtons = document.querySelectorAll(".spin-btn");
+const spinDirLabel = document.getElementById("spin-dir-label");
+const spinSlider = document.getElementById("spin-slider");
+const spinValueEl = document.getElementById("spin-value");
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
@@ -17,6 +21,8 @@ const gameState = {
   width: 0,
   height: 0,
   launchAngle: 0,
+  spinDirection: 0, // -1 = Left, 0 = None, 1 = Right
+  spinStrength: 0,  // 0 to 100
 };
 
 /**
@@ -64,6 +70,12 @@ class BowlingBall {
    */
   update(dt, layout) {
     if (!this.isMoving) return;
+
+    // Apply lateral spin curve while rolling
+    if (gameState.spinDirection !== 0 && gameState.spinStrength > 0) {
+      const spinAccel = gameState.spinDirection * (gameState.spinStrength / 100) * 180;
+      this.vx += spinAccel * dt;
+    }
 
     this.x += this.vx * dt;
     this.y += this.vy * dt;
@@ -461,6 +473,72 @@ function setLaunchAngle(angleDeg) {
 }
 
 /**
+ * Update spin direction (-1 left, 0 none, 1 right) and sync UI.
+ * @param {number} dir
+ */
+function setSpinDirection(dir) {
+  gameState.spinDirection = dir;
+  spinDirLabel.textContent = dir === -1 ? "Left" : dir === 1 ? "Right" : "None";
+  for (const btn of spinButtons) {
+    btn.classList.toggle("active", Number(btn.dataset.spin) === dir);
+  }
+}
+
+/**
+ * Update spin strength (0-100) and sync UI.
+ * @param {number} strength
+ */
+function setSpinStrength(strength) {
+  const clamped = Math.max(0, Math.min(100, Math.round(strength)));
+  gameState.spinStrength = clamped;
+  spinSlider.value = String(clamped);
+  spinValueEl.textContent = `${clamped}%`;
+}
+
+/**
+ * Draw a visual spin indicator arc around the ball when spin is active.
+ */
+function drawSpinIndicator() {
+  if (ball.isMoving || gameState.spinDirection === 0 || gameState.spinStrength === 0) {
+    return;
+  }
+
+  const strengthRatio = gameState.spinStrength / 100;
+  const arcRadius = ball.radius + 9;
+  const isRight = gameState.spinDirection === 1;
+  const startAngle = isRight ? -Math.PI * 0.75 : -Math.PI * 0.25;
+  const sweep = Math.PI * (0.4 + 0.5 * strengthRatio);
+  const endAngle = isRight ? startAngle + sweep : startAngle - sweep;
+
+  ctx.save();
+  ctx.strokeStyle = "#f59e0b";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, arcRadius, startAngle, endAngle, !isRight);
+  ctx.stroke();
+
+  // Arrowhead at end of arc
+  const tipX = ball.x + Math.cos(endAngle) * arcRadius;
+  const tipY = ball.y + Math.sin(endAngle) * arcRadius;
+  const tangent = endAngle + (isRight ? Math.PI / 2 : -Math.PI / 2);
+
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(
+    tipX - Math.cos(tangent - 0.5) * 7,
+    tipY - Math.sin(tangent - 0.5) * 7
+  );
+  ctx.lineTo(
+    tipX - Math.cos(tangent + 0.5) * 7,
+    tipY - Math.sin(tangent + 0.5) * 7
+  );
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
  * Draw the aim guide line from the ball when stationary.
  */
 function drawAimGuide() {
@@ -510,6 +588,7 @@ function render() {
   drawLane(layout);
   drawPinArea(layout);
   drawAimGuide();
+  drawSpinIndicator();
   ball.draw(ctx);
 }
 
@@ -538,6 +617,16 @@ function init() {
 
   angleSlider.addEventListener("input", (e) => {
     setLaunchAngle(Number(e.target.value));
+  });
+
+  for (const btn of spinButtons) {
+    btn.addEventListener("click", () => {
+      setSpinDirection(Number(btn.dataset.spin));
+    });
+  }
+
+  spinSlider.addEventListener("input", (e) => {
+    setSpinStrength(Number(e.target.value));
   });
 
   window.addEventListener("keydown", (e) => {

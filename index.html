@@ -24,6 +24,30 @@
           value="0"
         />
         <span class="hint">← / → or A / D</span>
+
+        <div class="hud-divider"></div>
+
+        <label>
+          Spin Direction
+          <span id="spin-dir-label">None</span>
+        </label>
+        <div class="spin-buttons" role="group" aria-label="Spin Direction">
+          <button type="button" class="spin-btn" data-spin="-1">Left</button>
+          <button type="button" class="spin-btn active" data-spin="0">None</button>
+          <button type="button" class="spin-btn" data-spin="1">Right</button>
+        </div>
+
+        <label for="spin-slider">
+          Spin Strength: <span id="spin-value">0%</span>
+        </label>
+        <input
+          type="range"
+          id="spin-slider"
+          min="0"
+          max="100"
+          step="5"
+          value="0"
+        />
       </div>
     </div>
   </main>
