@@ -18,6 +18,24 @@
         </button>
       </div>
       <div id="feedback-banner" class="hidden" role="status" aria-live="polite"></div>
+      <div id="end-screen" class="hidden" role="dialog" aria-modal="true">
+        <div class="end-card">
+          <h2 id="end-title">Victory!</h2>
+          <p id="end-message"></p>
+          <div class="end-score-box">
+            <span>Final Score</span>
+            <strong id="end-score">0</strong>
+          </div>
+          <div class="end-actions">
+            <button type="button" id="replay-btn" class="action-btn primary">
+              Play Again
+            </button>
+            <button type="button" id="retry-level-btn" class="action-btn">
+              Retry Level
+            </button>
+          </div>
+        </div>
+      </div>
       <div id="scoreboard">
         <div class="score-row">
           <span>Level</span>

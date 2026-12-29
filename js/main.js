@@ -25,6 +25,12 @@ const tutorialBanner = document.getElementById("tutorial-banner");
 const tutorialTextEl = document.getElementById("tutorial-text");
 const tutorialSkipBtn = document.getElementById("tutorial-skip");
 const feedbackBanner = document.getElementById("feedback-banner");
+const endScreenEl = document.getElementById("end-screen");
+const endTitleEl = document.getElementById("end-title");
+const endMessageEl = document.getElementById("end-message");
+const endScoreEl = document.getElementById("end-score");
+const replayBtn = document.getElementById("replay-btn");
+const retryLevelBtn = document.getElementById("retry-level-btn");
 
 let feedbackTimeoutId = null;
 
@@ -70,6 +76,7 @@ const gameState = {
   tutorialStep: 0, // 0: angle, 1: spin, 2: launch, 3: scoring, 4: done
   lastShiftOffset: 0,
   timeRemaining: 0,
+  isGameOver: false,
 };
 
 const LEVEL_2_TIME_LIMIT = 30;
@@ -134,7 +141,7 @@ class BowlingBall {
    * @param {number} speed - Initial speed (px/s)
    */
   launch(angleDeg, speed = BASE_LAUNCH_SPEED) {
-    if (this.isMoving) return;
+    if (this.isMoving || gameState.isGameOver) return;
     const rad = (angleDeg * Math.PI) / 180;
     this.vx = Math.sin(rad) * speed;
     this.vy = -Math.cos(rad) * speed;
@@ -881,6 +888,22 @@ function showFeedback(message, isSuccess = false) {
   }, 3000);
 }
 
+function showEndScreen(isVictory, message) {
+  gameState.isGameOver = true;
+  launchBtn.disabled = true;
+  endScreenEl.classList.remove("hidden", "victory", "failure");
+  endScreenEl.classList.add(isVictory ? "victory" : "failure");
+  endTitleEl.textContent = isVictory ? "Victory!" : "Time's Up!";
+  endMessageEl.textContent = message;
+  endScoreEl.textContent = String(gameState.score);
+}
+
+function hideEndScreen() {
+  gameState.isGameOver = false;
+  launchBtn.disabled = false;
+  endScreenEl.classList.add("hidden");
+}
+
 /**
  * Finalize the current attempt once the ball and pins have settled.
  * @param {ReturnType<typeof getAlleyLayout>} layout
@@ -904,6 +927,15 @@ function finalizeAttempt(layout) {
     // Level completion condition: all pins cleared
     const completedLevel = gameState.level;
     const label = gameState.attempt === 1 ? "Strike!" : "Spare!";
+    if (completedLevel >= 2) {
+      ball.reset(layout);
+      updateScoreboardUI();
+      showEndScreen(
+        true,
+        `${label} You conquered Level ${completedLevel} and cleared all pins!`
+      );
+      return;
+    }
     gameState.level += 1;
     gameState.attempt = 1;
     gameState.timeRemaining = LEVEL_2_TIME_LIMIT;
@@ -1049,19 +1081,17 @@ function update(dt) {
   finalizeAttempt(layout);
 
   // Level 2+ countdown timer
-  if (gameState.level >= 2) {
+  if (gameState.level >= 2 && !gameState.isGameOver) {
     if (gameState.timeRemaining > 0) {
       gameState.timeRemaining = Math.max(0, gameState.timeRemaining - dt);
       const secs = Math.ceil(gameState.timeRemaining);
       timerValueEl.textContent = `${secs}s`;
       timerValueEl.classList.toggle("urgent", secs <= 10);
     } else if (!ball.isMoving && !gameState.attemptActive) {
-      gameState.attempt = 1;
-      gameState.timeRemaining = LEVEL_2_TIME_LIMIT;
-      pins = createPins(layout);
-      ball.reset(layout);
-      updateScoreboardUI();
-      showFeedback(`Time's up! Retrying Level ${gameState.level}.`);
+      showEndScreen(
+        false,
+        `Time expired on Level ${gameState.level} before clearing all pins.`
+      );
     }
   }
 }
@@ -1159,6 +1189,30 @@ function init() {
 
   tutorialSkipBtn.addEventListener("click", () => {
     setTutorialStep(TUTORIAL_STEPS.length);
+  });
+
+  replayBtn.addEventListener("click", () => {
+    const layout = getAlleyLayout(gameState.width, gameState.height);
+    gameState.level = 1;
+    gameState.score = 0;
+    gameState.attempt = 1;
+    gameState.timeRemaining = 0;
+    gameState.attemptActive = false;
+    pins = createPins(layout);
+    ball.reset(layout);
+    hideEndScreen();
+    updateScoreboardUI();
+  });
+
+  retryLevelBtn.addEventListener("click", () => {
+    const layout = getAlleyLayout(gameState.width, gameState.height);
+    gameState.attempt = 1;
+    gameState.timeRemaining = gameState.level >= 2 ? LEVEL_2_TIME_LIMIT : 0;
+    gameState.attemptActive = false;
+    pins = createPins(layout);
+    ball.reset(layout);
+    hideEndScreen();
+    updateScoreboardUI();
   });
 
   setLaunchAngle(0);
