@@ -22,6 +22,9 @@ const hudSpinValueEl = document.getElementById("hud-spin-value");
 const tutorialBanner = document.getElementById("tutorial-banner");
 const tutorialTextEl = document.getElementById("tutorial-text");
 const tutorialSkipBtn = document.getElementById("tutorial-skip");
+const feedbackBanner = document.getElementById("feedback-banner");
+
+let feedbackTimeoutId = null;
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
@@ -841,6 +844,20 @@ function updateScoreboardUI() {
   hudSpinValueEl.textContent = `${spinDirText} (${gameState.spinStrength}%)`;
 }
 
+function showFeedback(message, isSuccess = false) {
+  feedbackBanner.textContent = message;
+  feedbackBanner.classList.remove("hidden", "success");
+  if (isSuccess) {
+    feedbackBanner.classList.add("success");
+  }
+  if (feedbackTimeoutId) {
+    clearTimeout(feedbackTimeoutId);
+  }
+  feedbackTimeoutId = setTimeout(() => {
+    feedbackBanner.classList.add("hidden");
+  }, 3000);
+}
+
 /**
  * Finalize the current attempt once the ball and pins have settled.
  * @param {ReturnType<typeof getAlleyLayout>} layout
@@ -860,17 +877,31 @@ function finalizeAttempt(layout) {
   gameState.score += knockedThisRoll;
   gameState.lastRollKnocked = knockedThisRoll;
 
-  if (remaining === 0 || gameState.attempt >= 2) {
-    // New frame / level: reset all 10 pins and advance level if cleared
-    if (remaining === 0) {
-      gameState.level += 1;
-    }
+  if (remaining === 0) {
+    // Level completion condition: all pins cleared
+    const completedLevel = gameState.level;
+    const label = gameState.attempt === 1 ? "Strike!" : "Spare!";
+    gameState.level += 1;
     gameState.attempt = 1;
     pins = createPins(layout);
+    showFeedback(
+      `${label} Level ${completedLevel} Complete — Advancing to Level ${gameState.level}!`,
+      true
+    );
+  } else if (gameState.attempt >= 2) {
+    // Frame ended without clearing all pins: retry current level
+    gameState.attempt = 1;
+    pins = createPins(layout);
+    showFeedback(
+      `Frame complete (${knockedThisRoll} knocked). ${remaining} left — retry Level ${gameState.level}!`
+    );
   } else {
-    // Second attempt: keep remaining standing pins
+    // Advance to Attempt 2 with remaining standing pins
     gameState.attempt = 2;
     pins = pins.filter((p) => p.state === "standing");
+    showFeedback(
+      `${knockedThisRoll} pin${knockedThisRoll === 1 ? "" : "s"} knocked! ${remaining} remaining for Attempt 2.`
+    );
   }
 
   ball.reset(layout);
