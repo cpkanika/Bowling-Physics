@@ -191,6 +191,7 @@ class BowlingBall {
     // Integrate velocity into position
     this.x += this.vx * dt;
     this.y += this.vy * dt;
+    this.rotation = (this.rotation || 0) + (speed * dt) / Math.max(this.radius, 1);
 
     // Bumpers on introductory level keep the ball on the lane; otherwise clamp to outer walls
     if (levelCfg.hasBumpers) {
@@ -259,7 +260,10 @@ class BowlingBall {
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Finger holes
+    // Finger holes (rotate with ball)
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(this.rotation || 0);
     ctx.fillStyle = "#020617";
     const holeR = Math.max(radius * 0.13, 1.8);
     const holes = [
@@ -269,9 +273,10 @@ class BowlingBall {
     ];
     for (const h of holes) {
       ctx.beginPath();
-      ctx.arc(x + h.dx, y + h.dy, holeR, 0, Math.PI * 2);
+      ctx.arc(h.dx, h.dy, holeR, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   }
 }
 
@@ -464,7 +469,9 @@ function resizeCanvas() {
   if (!ball.isMoving) {
     const layout = getAlleyLayout(gameState.width, gameState.height);
     ball.reset(layout);
-    pins = createPins(layout);
+    if (pins.length === 0) {
+      pins = createPins(layout);
+    }
   }
 }
 
@@ -888,6 +895,20 @@ function showFeedback(message, isSuccess = false) {
   }, 3000);
 }
 
+function restartGame() {
+  const layout = getAlleyLayout(gameState.width, gameState.height);
+  gameState.level = 1;
+  gameState.score = 0;
+  gameState.attempt = 1;
+  gameState.lastRollKnocked = 0;
+  gameState.timeRemaining = 0;
+  gameState.attemptActive = false;
+  pins = createPins(layout);
+  ball.reset(layout);
+  hideEndScreen();
+  updateScoreboardUI();
+}
+
 function showEndScreen(isVictory, message) {
   gameState.isGameOver = true;
   launchBtn.disabled = true;
@@ -1159,16 +1180,7 @@ function init() {
       e.preventDefault();
       ball.launch(gameState.launchAngle);
     } else if (e.key === "r" || e.key === "R") {
-      const layout = getAlleyLayout(gameState.width, gameState.height);
-      ball.reset(layout);
-      pins = createPins(layout);
-      gameState.level = 1;
-      gameState.score = 0;
-      gameState.attempt = 1;
-      gameState.timeRemaining = 0;
-      gameState.lastRollKnocked = 0;
-      gameState.attemptActive = false;
-      updateScoreboardUI();
+      restartGame();
     }
   });
 
@@ -1177,14 +1189,7 @@ function init() {
   });
 
   resetBtn.addEventListener("click", () => {
-    const layout = getAlleyLayout(gameState.width, gameState.height);
-    ball.reset(layout);
-    pins = createPins(layout);
-    gameState.score = 0;
-    gameState.attempt = 1;
-    gameState.lastRollKnocked = 0;
-    gameState.attemptActive = false;
-    updateScoreboardUI();
+    restartGame();
   });
 
   tutorialSkipBtn.addEventListener("click", () => {
@@ -1192,16 +1197,7 @@ function init() {
   });
 
   replayBtn.addEventListener("click", () => {
-    const layout = getAlleyLayout(gameState.width, gameState.height);
-    gameState.level = 1;
-    gameState.score = 0;
-    gameState.attempt = 1;
-    gameState.timeRemaining = 0;
-    gameState.attemptActive = false;
-    pins = createPins(layout);
-    ball.reset(layout);
-    hideEndScreen();
-    updateScoreboardUI();
+    restartGame();
   });
 
   retryLevelBtn.addEventListener("click", () => {

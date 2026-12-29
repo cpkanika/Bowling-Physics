@@ -263,6 +263,7 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   z-index: 10;
   pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 #feedback-banner.success {
