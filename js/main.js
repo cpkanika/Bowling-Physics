@@ -13,6 +13,10 @@ const spinSlider = document.getElementById("spin-slider");
 const spinValueEl = document.getElementById("spin-value");
 const launchBtn = document.getElementById("launch-btn");
 const resetBtn = document.getElementById("reset-btn");
+const scoreValueEl = document.getElementById("score-value");
+const attemptValueEl = document.getElementById("attempt-value");
+const remainingValueEl = document.getElementById("remaining-value");
+const lastRollValueEl = document.getElementById("last-roll-value");
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
@@ -26,6 +30,11 @@ const gameState = {
   launchAngle: 0,
   spinDirection: 0, // -1 = Left, 0 = None, 1 = Right
   spinStrength: 0,  // 0 to 100
+  score: 0,
+  attempt: 1,
+  pinsAtAttemptStart: 10,
+  lastRollKnocked: 0,
+  attemptActive: false,
 };
 
 /**
@@ -75,6 +84,9 @@ class BowlingBall {
     this.ay = 0;
     this.isMoving = true;
     launchBtn.disabled = true;
+
+    gameState.attemptActive = true;
+    gameState.pinsAtAttemptStart = pins.filter((p) => p.state === "standing").length;
   }
 
   /**
@@ -734,6 +746,47 @@ function handlePinPinCollisions() {
   }
 }
 
+function updateScoreboardUI() {
+  const remaining = pins.filter((p) => p.state === "standing").length;
+  scoreValueEl.textContent = String(gameState.score);
+  attemptValueEl.textContent = `${gameState.attempt} / 2`;
+  remainingValueEl.textContent = String(remaining);
+  lastRollValueEl.textContent = String(gameState.lastRollKnocked);
+}
+
+/**
+ * Finalize the current attempt once the ball and pins have settled.
+ * @param {ReturnType<typeof getAlleyLayout>} layout
+ */
+function finalizeAttempt(layout) {
+  if (!gameState.attemptActive || ball.isMoving) return;
+
+  const pinsStillMoving = pins.some(
+    (p) => p.state !== "standing" && (Math.abs(p.vx) > 0 || Math.abs(p.vy) > 0)
+  );
+  if (pinsStillMoving) return;
+
+  gameState.attemptActive = false;
+  const remaining = pins.filter((p) => p.state === "standing").length;
+  const knockedThisRoll = gameState.pinsAtAttemptStart - remaining;
+
+  gameState.score += knockedThisRoll;
+  gameState.lastRollKnocked = knockedThisRoll;
+
+  if (remaining === 0 || gameState.attempt >= 2) {
+    // New frame: reset all 10 pins and attempt counter
+    gameState.attempt = 1;
+    pins = createPins(layout);
+  } else {
+    // Second attempt: keep remaining standing pins
+    gameState.attempt = 2;
+    pins = pins.filter((p) => p.state === "standing");
+  }
+
+  ball.reset(layout);
+  updateScoreboardUI();
+}
+
 /**
  * Update game logic.
  * @param {number} dt - Delta time in seconds since last frame.
@@ -746,6 +799,7 @@ function update(dt) {
   for (const pin of pins) {
     pin.update(dt, layout);
   }
+  finalizeAttempt(layout);
 }
 
 /**
@@ -813,6 +867,11 @@ function init() {
       const layout = getAlleyLayout(gameState.width, gameState.height);
       ball.reset(layout);
       pins = createPins(layout);
+      gameState.score = 0;
+      gameState.attempt = 1;
+      gameState.lastRollKnocked = 0;
+      gameState.attemptActive = false;
+      updateScoreboardUI();
     }
   });
 
@@ -824,9 +883,15 @@ function init() {
     const layout = getAlleyLayout(gameState.width, gameState.height);
     ball.reset(layout);
     pins = createPins(layout);
+    gameState.score = 0;
+    gameState.attempt = 1;
+    gameState.lastRollKnocked = 0;
+    gameState.attemptActive = false;
+    updateScoreboardUI();
   });
 
   setLaunchAngle(0);
+  updateScoreboardUI();
 
   gameState.isRunning = true;
   gameState.lastTime = performance.now();
