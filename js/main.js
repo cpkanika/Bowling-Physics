@@ -13,10 +13,12 @@ const spinSlider = document.getElementById("spin-slider");
 const spinValueEl = document.getElementById("spin-value");
 const launchBtn = document.getElementById("launch-btn");
 const resetBtn = document.getElementById("reset-btn");
+const levelValueEl = document.getElementById("level-value");
 const scoreValueEl = document.getElementById("score-value");
 const attemptValueEl = document.getElementById("attempt-value");
 const remainingValueEl = document.getElementById("remaining-value");
-const lastRollValueEl = document.getElementById("last-roll-value");
+const hudAngleValueEl = document.getElementById("hud-angle-value");
+const hudSpinValueEl = document.getElementById("hud-spin-value");
 
 const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
@@ -30,6 +32,7 @@ const gameState = {
   launchAngle: 0,
   spinDirection: 0, // -1 = Left, 0 = None, 1 = Right
   spinStrength: 0,  // 0 to 100
+  level: 1,
   score: 0,
   attempt: 1,
   pinsAtAttemptStart: 10,
@@ -558,6 +561,7 @@ function setLaunchAngle(angleDeg) {
   gameState.launchAngle = clamped;
   angleSlider.value = String(clamped);
   angleValueEl.textContent = `${clamped}°`;
+  updateScoreboardUI();
 }
 
 /**
@@ -570,6 +574,7 @@ function setSpinDirection(dir) {
   for (const btn of spinButtons) {
     btn.classList.toggle("active", Number(btn.dataset.spin) === dir);
   }
+  updateScoreboardUI();
 }
 
 /**
@@ -581,6 +586,7 @@ function setSpinStrength(strength) {
   gameState.spinStrength = clamped;
   spinSlider.value = String(clamped);
   spinValueEl.textContent = `${clamped}%`;
+  updateScoreboardUI();
 }
 
 /**
@@ -748,10 +754,19 @@ function handlePinPinCollisions() {
 
 function updateScoreboardUI() {
   const remaining = pins.filter((p) => p.state === "standing").length;
+  const spinDirText =
+    gameState.spinDirection === -1
+      ? "Left"
+      : gameState.spinDirection === 1
+      ? "Right"
+      : "None";
+
+  levelValueEl.textContent = String(gameState.level);
   scoreValueEl.textContent = String(gameState.score);
   attemptValueEl.textContent = `${gameState.attempt} / 2`;
   remainingValueEl.textContent = String(remaining);
-  lastRollValueEl.textContent = String(gameState.lastRollKnocked);
+  hudAngleValueEl.textContent = `${gameState.launchAngle}°`;
+  hudSpinValueEl.textContent = `${spinDirText} (${gameState.spinStrength}%)`;
 }
 
 /**
@@ -774,7 +789,10 @@ function finalizeAttempt(layout) {
   gameState.lastRollKnocked = knockedThisRoll;
 
   if (remaining === 0 || gameState.attempt >= 2) {
-    // New frame: reset all 10 pins and attempt counter
+    // New frame / level: reset all 10 pins and advance level if cleared
+    if (remaining === 0) {
+      gameState.level += 1;
+    }
     gameState.attempt = 1;
     pins = createPins(layout);
   } else {
@@ -867,6 +885,7 @@ function init() {
       const layout = getAlleyLayout(gameState.width, gameState.height);
       ball.reset(layout);
       pins = createPins(layout);
+      gameState.level = 1;
       gameState.score = 0;
       gameState.attempt = 1;
       gameState.lastRollKnocked = 0;
