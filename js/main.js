@@ -66,6 +66,7 @@ const gameState = {
   lastRollKnocked: 0,
   attemptActive: false,
   tutorialStep: 0, // 0: angle, 1: spin, 2: launch, 3: scoring, 4: done
+  lastShiftOffset: 0,
 };
 
 const TUTORIAL_STEPS = [
@@ -499,6 +500,7 @@ function getAlleyLayout(width, height) {
     alleyHeight,
     pinDeckHeight,
     foulLineY,
+    shiftOffset,
   };
 }
 
@@ -926,14 +928,17 @@ function getObstacles(layout) {
   if (gameState.level < 2) return [];
   const { laneLeft, laneWidth, alleyTop, alleyHeight } = layout;
   const r = Math.max(laneWidth * 0.05, 10);
+  const t = performance.now() * 0.0018;
+  const sway = Math.sin(t) * (laneWidth * 0.12);
+
   return [
     {
-      x: laneLeft + laneWidth * 0.32,
+      x: laneLeft + laneWidth * 0.35 + sway,
       y: alleyTop + alleyHeight * 0.48,
       radius: r,
     },
     {
-      x: laneLeft + laneWidth * 0.68,
+      x: laneLeft + laneWidth * 0.65 - sway,
       y: alleyTop + alleyHeight * 0.38,
       radius: r,
     },
@@ -1001,9 +1006,21 @@ function handleObstacleCollisions(layout) {
  */
 function update(dt) {
   const layout = getAlleyLayout(gameState.width, gameState.height);
-  if (!ball.isMoving && gameState.level >= 2) {
-    ball.x = layout.laneLeft + layout.laneWidth / 2;
+  const deltaShift = layout.shiftOffset - gameState.lastShiftOffset;
+  gameState.lastShiftOffset = layout.shiftOffset;
+
+  // Keep standing pins and stationary ball aligned with shifting lane geometry
+  if (deltaShift !== 0) {
+    for (const pin of pins) {
+      if (pin.state === "standing") {
+        pin.x += deltaShift;
+      }
+    }
+    if (!ball.isMoving) {
+      ball.x += deltaShift;
+    }
   }
+
   ball.update(dt, layout);
   handleObstacleCollisions(layout);
   handleBallPinCollisions();
