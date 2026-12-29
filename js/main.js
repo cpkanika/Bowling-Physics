@@ -202,6 +202,53 @@ class BowlingPin {
     /** @type {"standing" | "hit" | "knocked"} */
     this.state = "standing";
     this.angle = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.angularVelocity = 0;
+  }
+
+  /**
+   * Update pin knockdown motion and transition from "hit" to "knocked".
+   * @param {number} dt
+   * @param {ReturnType<typeof getAlleyLayout>} layout
+   */
+  update(dt, layout) {
+    if (this.state === "standing") return;
+
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.angle += this.angularVelocity * dt;
+
+    const damping = Math.pow(0.92, dt * 60);
+    this.vx *= damping;
+    this.vy *= damping;
+    this.angularVelocity *= damping;
+
+    // Keep pins inside alley bounds
+    const minX = layout.alleyLeft + layout.wallWidth + this.radius;
+    const maxX =
+      layout.alleyLeft + layout.totalAlleyWidth - layout.wallWidth - this.radius;
+    if (this.x < minX) {
+      this.x = minX;
+      this.vx *= -0.4;
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      this.vx *= -0.4;
+    }
+    if (this.y < layout.alleyTop + this.radius) {
+      this.y = layout.alleyTop + this.radius;
+      this.vy *= -0.4;
+    }
+
+    const speed = Math.hypot(this.vx, this.vy);
+    if (this.state === "hit" && speed < 45) {
+      this.state = "knocked";
+    }
+    if (speed < 4) {
+      this.vx = 0;
+      this.vy = 0;
+      this.angularVelocity = 0;
+    }
   }
 
   /**
@@ -597,12 +644,108 @@ function drawAimGuide() {
 }
 
 /**
+ * Resolve ball-to-pin collisions with momentum transfer and knockdown.
+ */
+function handleBallPinCollisions() {
+  if (!ball.isMoving) return;
+
+  for (const pin of pins) {
+    if (pin.state !== "standing") continue;
+
+    const dx = pin.x - ball.x;
+    const dy = pin.y - ball.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = ball.radius + pin.radius;
+
+    if (dist < minDist && dist > 0.0001) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Separate overlap
+      const overlap = minDist - dist;
+      pin.x += nx * overlap;
+      pin.y += ny * overlap;
+
+      // Transfer momentum from ball to pin
+      const impactSpeed = Math.max(Math.hypot(ball.vx, ball.vy), 180);
+      pin.vx = nx * impactSpeed * 0.95 + ball.vx * 0.25;
+      pin.vy = ny * impactSpeed * 0.95 + ball.vy * 0.25;
+      pin.angularVelocity = (nx * 10 - ny * 4) * (Math.random() > 0.5 ? 1 : -1);
+      pin.state = "hit";
+
+      // Slight ball deflection & energy loss
+      ball.vx *= 0.92;
+      ball.vy *= 0.92;
+    }
+  }
+}
+
+/**
+ * Resolve pin-to-pin collisions for chain-reaction knockdowns.
+ */
+function handlePinPinCollisions() {
+  for (let i = 0; i < pins.length; i++) {
+    const p1 = pins[i];
+    for (let j = i + 1; j < pins.length; j++) {
+      const p2 = pins[j];
+
+      if (p1.state === "standing" && p2.state === "standing") continue;
+
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = p1.radius + p2.radius;
+
+      if (dist < minDist && dist > 0.0001) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = (minDist - dist) * 0.5;
+
+        p1.x -= nx * overlap;
+        p1.y -= ny * overlap;
+        p2.x += nx * overlap;
+        p2.y += ny * overlap;
+
+        // Relative velocity along normal
+        const rvx = p2.vx - p1.vx;
+        const rvy = p2.vy - p1.vy;
+        const velAlongNormal = rvx * nx + rvy * ny;
+
+        if (velAlongNormal < 0) {
+          const restitution = 0.75;
+          const impulse = -(1 + restitution) * velAlongNormal * 0.5;
+
+          p1.vx -= impulse * nx;
+          p1.vy -= impulse * ny;
+          p2.vx += impulse * nx;
+          p2.vy += impulse * ny;
+
+          if (p1.state === "standing") {
+            p1.state = "hit";
+            p1.angularVelocity = (Math.random() - 0.5) * 14;
+          }
+          if (p2.state === "standing") {
+            p2.state = "hit";
+            p2.angularVelocity = (Math.random() - 0.5) * 14;
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
  * Update game logic.
  * @param {number} dt - Delta time in seconds since last frame.
  */
 function update(dt) {
   const layout = getAlleyLayout(gameState.width, gameState.height);
   ball.update(dt, layout);
+  handleBallPinCollisions();
+  handlePinPinCollisions();
+  for (const pin of pins) {
+    pin.update(dt, layout);
+  }
 }
 
 /**
