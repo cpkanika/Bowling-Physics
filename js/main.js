@@ -138,6 +138,127 @@ class BowlingBall {
 const ball = new BowlingBall();
 
 /**
+ * 2D Bowling Pin with individual position, visual states, and collision boundary.
+ */
+class BowlingPin {
+  /**
+   * @param {number} id - Pin number (1-10)
+   * @param {number} x
+   * @param {number} y
+   * @param {number} radius
+   */
+  constructor(id, x, y, radius) {
+    this.id = id;
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    /** @type {"standing" | "hit" | "knocked"} */
+    this.state = "standing";
+    this.angle = 0;
+  }
+
+  /**
+   * Circular collision boundary for the pin.
+   */
+  getBounds() {
+    return {
+      x: this.x,
+      y: this.y,
+      radius: this.radius,
+    };
+  }
+
+  /**
+   * Render the pin according to its visual state.
+   * @param {CanvasRenderingContext2D} ctx
+   */
+  draw(ctx) {
+    const { x, y, radius, state, angle } = this;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (state === "knocked") {
+      ctx.globalAlpha = 0.45;
+      ctx.rotate(angle || Math.PI / 3);
+      // Fallen pin body
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * 1.4, radius * 0.75, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = Math.max(radius * 0.25, 1.5);
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.4, -radius * 0.65);
+      ctx.lineTo(-radius * 0.4, radius * 0.65);
+      ctx.stroke();
+
+      ctx.restore();
+      return;
+    }
+
+    if (state === "hit") {
+      ctx.rotate(angle || 0.35);
+    }
+
+    // Pin shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+    ctx.beginPath();
+    ctx.arc(2, 2, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pin body
+    ctx.fillStyle = state === "hit" ? "#fef08a" : "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Red neck stripe
+    ctx.strokeStyle = "#dc2626";
+    ctx.lineWidth = Math.max(radius * 0.28, 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+/** @type {BowlingPin[]} */
+let pins = [];
+
+/**
+ * Create the 10-pin triangle formation with individual positions and boundaries.
+ * @param {ReturnType<typeof getAlleyLayout>} layout
+ */
+function createPins(layout) {
+  const { laneLeft, laneWidth, alleyTop, pinDeckHeight } = layout;
+  const centerX = laneLeft + laneWidth / 2;
+  const pinRadius = Math.max(laneWidth * 0.032, 6);
+  const colSpacing = laneWidth * 0.16;
+  const rowSpacing = pinDeckHeight * 0.2;
+  const backRowY = alleyTop + pinDeckHeight * 0.22;
+
+  const newPins = [];
+  let id = 10;
+
+  // 4 rows: 4, 3, 2, 1 from back to front
+  for (let row = 0; row < 4; row++) {
+    const pinsInRow = 4 - row;
+    const y = backRowY + row * rowSpacing;
+    const rowWidth = (pinsInRow - 1) * colSpacing;
+
+    for (let col = 0; col < pinsInRow; col++) {
+      const x = centerX - rowWidth / 2 + col * colSpacing;
+      newPins.push(new BowlingPin(id--, x, y, pinRadius));
+    }
+  }
+
+  return newPins;
+}
+
+/**
  * Resize the canvas to match its container's CSS size,
  * scaled by devicePixelRatio for sharp rendering on HiDPI displays.
  */
@@ -154,7 +275,9 @@ function resizeCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   if (!ball.isMoving) {
-    ball.reset(getAlleyLayout(gameState.width, gameState.height));
+    const layout = getAlleyLayout(gameState.width, gameState.height);
+    ball.reset(layout);
+    pins = createPins(layout);
   }
 }
 
@@ -315,40 +438,8 @@ function drawPinArea(layout) {
   ctx.lineTo(laneLeft + laneWidth, alleyTop + pinDeckHeight);
   ctx.stroke();
 
-  // 10-pin triangle (4 rows: 4, 3, 2, 1 from back to front)
-  const centerX = laneLeft + laneWidth / 2;
-  const pinRadius = Math.max(laneWidth * 0.032, 6);
-  const colSpacing = laneWidth * 0.16;
-  const rowSpacing = pinDeckHeight * 0.2;
-  const backRowY = alleyTop + pinDeckHeight * 0.22;
-
-  for (let row = 0; row < 4; row++) {
-    const pinsInRow = 4 - row;
-    const y = backRowY + row * rowSpacing;
-    const rowWidth = (pinsInRow - 1) * colSpacing;
-
-    for (let col = 0; col < pinsInRow; col++) {
-      const x = centerX - rowWidth / 2 + col * colSpacing;
-
-      // Pin shadow
-      ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
-      ctx.beginPath();
-      ctx.arc(x + 2, y + 2, pinRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Pin body
-      ctx.fillStyle = "#f8fafc";
-      ctx.beginPath();
-      ctx.arc(x, y, pinRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Red neck stripe
-      ctx.strokeStyle = "#dc2626";
-      ctx.lineWidth = Math.max(pinRadius * 0.28, 2);
-      ctx.beginPath();
-      ctx.arc(x, y, pinRadius * 0.55, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+  for (const pin of pins) {
+    pin.draw(ctx);
   }
 }
 
