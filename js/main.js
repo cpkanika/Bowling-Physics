@@ -24,6 +24,27 @@ const MIN_ANGLE = -35;
 const MAX_ANGLE = 35;
 const BASE_LAUNCH_SPEED = 520;
 
+/**
+ * Level definitions.
+ * Level 1 is an introductory level: stable lane, simple 6-pin triangle, and active bumpers.
+ */
+function getLevelConfig(level) {
+  if (level === 1) {
+    return {
+      name: "Introductory",
+      rows: 3, // 3-2-1 = 6 pins
+      hasBumpers: true,
+      laneFriction: 0.992,
+    };
+  }
+  return {
+    name: `Level ${level}`,
+    rows: 4, // 4-3-2-1 = 10 pins
+    hasBumpers: false,
+    laneFriction: 0.992,
+  };
+}
+
 const gameState = {
   isRunning: false,
   lastTime: 0,
@@ -116,8 +137,9 @@ class BowlingBall {
     this.vy += this.ay * dt;
 
     // Apply surface friction (higher in gutters)
+    const levelCfg = getLevelConfig(gameState.level);
     const inGutter = this.x < layout.laneLeft || this.x > layout.laneRight;
-    const surfaceFriction = inGutter ? 0.975 : this.friction;
+    const surfaceFriction = inGutter ? 0.975 : levelCfg.laneFriction;
     const damping = Math.pow(surfaceFriction, dt * 60);
     this.vx *= damping;
     this.vy *= damping;
@@ -126,16 +148,28 @@ class BowlingBall {
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
-    // Keep within outer alley walls
-    const minX = layout.alleyLeft + layout.wallWidth + this.radius;
-    const maxX =
-      layout.alleyLeft + layout.totalAlleyWidth - layout.wallWidth - this.radius;
-    if (this.x < minX) {
-      this.x = minX;
-      this.vx = 0;
-    } else if (this.x > maxX) {
-      this.x = maxX;
-      this.vx = 0;
+    // Bumpers on introductory level keep the ball on the lane; otherwise clamp to outer walls
+    if (levelCfg.hasBumpers) {
+      const minLaneX = layout.laneLeft + this.radius;
+      const maxLaneX = layout.laneRight - this.radius;
+      if (this.x < minLaneX) {
+        this.x = minLaneX;
+        this.vx = Math.abs(this.vx) * 0.85;
+      } else if (this.x > maxLaneX) {
+        this.x = maxLaneX;
+        this.vx = -Math.abs(this.vx) * 0.85;
+      }
+    } else {
+      const minX = layout.alleyLeft + layout.wallWidth + this.radius;
+      const maxX =
+        layout.alleyLeft + layout.totalAlleyWidth - layout.wallWidth - this.radius;
+      if (this.x < minX) {
+        this.x = minX;
+        this.vx = 0;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        this.vx = 0;
+      }
     }
 
     // Stop at top of alley or when speed is negligible
@@ -343,18 +377,18 @@ let pins = [];
  */
 function createPins(layout) {
   const { laneLeft, laneWidth, alleyTop, pinDeckHeight } = layout;
+  const { rows } = getLevelConfig(gameState.level);
   const centerX = laneLeft + laneWidth / 2;
   const pinRadius = Math.max(laneWidth * 0.032, 6);
   const colSpacing = laneWidth * 0.16;
   const rowSpacing = pinDeckHeight * 0.2;
-  const backRowY = alleyTop + pinDeckHeight * 0.22;
+  const backRowY = alleyTop + pinDeckHeight * (rows === 3 ? 0.3 : 0.22);
 
   const newPins = [];
-  let id = 10;
+  let id = (rows * (rows + 1)) / 2;
 
-  // 4 rows: 4, 3, 2, 1 from back to front
-  for (let row = 0; row < 4; row++) {
-    const pinsInRow = 4 - row;
+  for (let row = 0; row < rows; row++) {
+    const pinsInRow = rows - row;
     const y = backRowY + row * rowSpacing;
     const rowWidth = (pinsInRow - 1) * colSpacing;
 
@@ -471,9 +505,10 @@ function drawBoundariesAndGutters(layout) {
   ctx.fillRect(alleyLeft + wallWidth, alleyTop, gutterWidth, alleyHeight);
   ctx.fillRect(laneRight, alleyTop, gutterWidth, alleyHeight);
 
-  // Subtle inner gutter rails
-  ctx.strokeStyle = "#475569";
-  ctx.lineWidth = 2;
+  // Subtle inner gutter rails (highlighted emerald bumpers on Level 1)
+  const { hasBumpers } = getLevelConfig(gameState.level);
+  ctx.strokeStyle = hasBumpers ? "#22c55e" : "#475569";
+  ctx.lineWidth = hasBumpers ? 4 : 2;
   ctx.beginPath();
   ctx.moveTo(laneLeft, alleyTop);
   ctx.lineTo(laneLeft, alleyTop + alleyHeight);
