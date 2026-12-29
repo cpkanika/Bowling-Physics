@@ -461,12 +461,19 @@ function resizeCanvas() {
  * @param {number} height
  */
 function getAlleyLayout(width, height) {
-  const laneWidth = Math.min(width * 0.34, 340);
+  const baseLaneWidth = Math.min(width * 0.34, 340);
+  const laneWidth = gameState.level >= 2 ? baseLaneWidth * 0.9 : baseLaneWidth;
   const gutterWidth = Math.max(laneWidth * 0.14, 18);
   const wallWidth = 10;
   const totalAlleyWidth = laneWidth + gutterWidth * 2 + wallWidth * 2;
 
-  const alleyLeft = (width - totalAlleyWidth) / 2;
+  // Level 2+: gentle shifting lane geometry
+  const shiftOffset =
+    gameState.level >= 2
+      ? Math.sin(performance.now() * 0.0012) * Math.min(width * 0.05, 36)
+      : 0;
+
+  const alleyLeft = (width - totalAlleyWidth) / 2 + shiftOffset;
   const laneLeft = alleyLeft + wallWidth + gutterWidth;
   const laneRight = laneLeft + laneWidth;
 
@@ -912,12 +919,93 @@ function finalizeAttempt(layout) {
 }
 
 /**
+ * Return mid-lane obstacles for Level 2+ that deflect the ball.
+ * @param {ReturnType<typeof getAlleyLayout>} layout
+ */
+function getObstacles(layout) {
+  if (gameState.level < 2) return [];
+  const { laneLeft, laneWidth, alleyTop, alleyHeight } = layout;
+  const r = Math.max(laneWidth * 0.05, 10);
+  return [
+    {
+      x: laneLeft + laneWidth * 0.32,
+      y: alleyTop + alleyHeight * 0.48,
+      radius: r,
+    },
+    {
+      x: laneLeft + laneWidth * 0.68,
+      y: alleyTop + alleyHeight * 0.38,
+      radius: r,
+    },
+  ];
+}
+
+/**
+ * Draw Level 2+ lane obstacles.
+ * @param {ReturnType<typeof getAlleyLayout>} layout
+ */
+function drawObstacles(layout) {
+  const obstacles = getObstacles(layout);
+  for (const obs of obstacles) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+    ctx.beginPath();
+    ctx.arc(obs.x + 2, obs.y + 3, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/**
+ * Deflect the ball off Level 2+ obstacles.
+ * @param {ReturnType<typeof getAlleyLayout>} layout
+ */
+function handleObstacleCollisions(layout) {
+  if (!ball.isMoving) return;
+  const obstacles = getObstacles(layout);
+
+  for (const obs of obstacles) {
+    const dx = ball.x - obs.x;
+    const dy = ball.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = ball.radius + obs.radius;
+
+    if (dist < minDist && dist > 0.0001) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = minDist - dist;
+      ball.x += nx * overlap;
+      ball.y += ny * overlap;
+
+      const dot = ball.vx * nx + ball.vy * ny;
+      if (dot < 0) {
+        const restitution = 0.85;
+        ball.vx -= (1 + restitution) * dot * nx;
+        ball.vy -= (1 + restitution) * dot * ny;
+      }
+    }
+  }
+}
+
+/**
  * Update game logic.
  * @param {number} dt - Delta time in seconds since last frame.
  */
 function update(dt) {
   const layout = getAlleyLayout(gameState.width, gameState.height);
+  if (!ball.isMoving && gameState.level >= 2) {
+    ball.x = layout.laneLeft + layout.laneWidth / 2;
+  }
   ball.update(dt, layout);
+  handleObstacleCollisions(layout);
   handleBallPinCollisions();
   handlePinPinCollisions();
   for (const pin of pins) {
@@ -936,6 +1024,7 @@ function render() {
   drawBackground(width, height);
   drawBoundariesAndGutters(layout);
   drawLane(layout);
+  drawObstacles(layout);
   drawPinArea(layout);
   drawAimGuide();
   drawSpinIndicator();
