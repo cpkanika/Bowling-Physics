@@ -42,6 +42,7 @@ class BowlingBall {
     this.ay = 0;
     this.friction = 0.992;
     this.isMoving = false;
+    launchBtn.disabled = false;
   }
 
   /**
@@ -57,6 +58,7 @@ class BowlingBall {
     this.ax = 0;
     this.ay = 0;
     this.isMoving = false;
+    launchBtn.disabled = false;
   }
 
   /**
@@ -72,6 +74,7 @@ class BowlingBall {
     this.ax = 0;
     this.ay = 0;
     this.isMoving = true;
+    launchBtn.disabled = true;
   }
 
   /**
@@ -128,6 +131,7 @@ class BowlingBall {
       this.ax = 0;
       this.ay = 0;
       this.isMoving = false;
+      launchBtn.disabled = false;
     }
   }
 

@@ -158,6 +158,11 @@ body {
   color: #ffffff;
 }
 
-.action-btn:hover {
+.action-btn:hover:not(:disabled) {
   filter: brightness(1.1);
+}
+
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
